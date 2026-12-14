@@ -74,17 +74,35 @@ jobs:
           python-version: '3.11'
 
       - name: Cài thư viện
-        run: pip install -r project/windows/requirements.txt pyinstaller
+        run: pip install -r project/windows/requirements.txt pyinstaller pillow
+
+      - name: Tạo icon nếu có make_icon.py
+        shell: pwsh
+        run: |
+          if (Test-Path "project/windows/make_icon.py") {
+            python project/windows/make_icon.py
+          }
 
       - name: Đóng gói .exe (cấu hình nằm trong windows/build_exe.py)
         run: python project/windows/build_exe.py
 
       - name: Tải cloudflared đóng kèm
         shell: pwsh
-        run: Invoke-WebRequest -Uri https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe -OutFile dist/cloudflared.exe
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Invoke-WebRequest -Uri https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe -OutFile dist/cloudflared.exe
 
-      - name: Upload .exe
+      - name: Đóng gói bộ cài 1-click nếu có build_installer.ps1
+        shell: pwsh
+        run: |
+          if (Test-Path "project/windows/build_installer.ps1") {
+            pwsh -NoProfile -ExecutionPolicy Bypass -File project/windows/build_installer.ps1 -DistDir dist
+          }
+
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: livelink-windows
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/*.zip
