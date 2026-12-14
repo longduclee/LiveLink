@@ -1,7 +1,7 @@
 name: Build LiveLink
 
-# Cách dùng: up NGUYÊN file LiveLink.zip (không giải nén) + file build.yml này
-# (đặt ở .github/workflows/build.yml) lên thư mục GỐC repo. Action tự giải nén zip rồi build.
+# Cách dùng: up NGUYÊN file LiveLink.zip (không giải nén) lên thư mục GỐC repo,
+# kèm file này đặt tại .github/workflows/build.yml. Action tự giải nén zip rồi build.
 on:
   push:
     branches: [ main ]
@@ -47,6 +47,8 @@ jobs:
         working-directory: project/android/android
         run: |
           chmod +x gradlew
+          # Chỉ build cho điện thoại chip 64-bit (nhanh hơn, APK nhỏ hơn).
+          # Muốn chạy cả máy rất cũ: đổi thành -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
 
       - name: Upload APK
@@ -74,8 +76,8 @@ jobs:
       - name: Cài thư viện
         run: pip install -r project/windows/requirements.txt pyinstaller
 
-      - name: Đóng gói .exe
-        run: pyinstaller --onefile --noconsole --name LiveLink --paths project/windows --collect-submodules uvicorn --collect-submodules websockets project/windows/main.py
+      - name: Đóng gói .exe (cấu hình nằm trong windows/build_exe.py)
+        run: python project/windows/build_exe.py
 
       - name: Tải cloudflared đóng kèm
         shell: pwsh
