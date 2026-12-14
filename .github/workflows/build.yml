@@ -1,0 +1,88 @@
+name: Build LiveLink
+
+# Cách dùng: up NGUYÊN file LiveLink.zip (không giải nén) + file build.yml này
+# (đặt ở .github/workflows/build.yml) lên thư mục GỐC repo. Action tự giải nén zip rồi build.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Giải nén file zip ở thư mục gốc
+        run: |
+          ZIP=$(ls *.zip | head -n 1)
+          echo "Dùng file: $ZIP"
+          mkdir project
+          unzip -q "$ZIP" -d project
+          ls project
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Cài thư viện Android
+        working-directory: project/android
+        run: |
+          npm install
+          npx expo install --fix
+
+      - name: Expo prebuild
+        working-directory: project/android
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build APK
+        working-directory: project/android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: livelink-apk
+          path: project/android/android/app/build/outputs/apk/release/*.apk
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Giải nén file zip ở thư mục gốc
+        shell: pwsh
+        run: |
+          $zip = (Get-ChildItem -Filter *.zip | Select-Object -First 1).FullName
+          Expand-Archive -Path $zip -DestinationPath project
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cài thư viện
+        run: pip install -r project/windows/requirements.txt pyinstaller
+
+      - name: Đóng gói .exe
+        run: pyinstaller --onefile --noconsole --name LiveLink --paths project/windows --collect-submodules uvicorn --collect-submodules websockets project/windows/main.py
+
+      - name: Tải cloudflared đóng kèm
+        shell: pwsh
+        run: Invoke-WebRequest -Uri https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe -OutFile dist/cloudflared.exe
+
+      - name: Upload .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: livelink-windows
+          path: dist/*.exe
