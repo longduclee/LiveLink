@@ -74,35 +74,31 @@ jobs:
           python-version: '3.11'
 
       - name: Cài thư viện
-        run: pip install -r project/windows/requirements.txt pyinstaller pillow
+        run: pip install -r project/windows/requirements.txt pyinstaller
 
-      - name: Tạo icon nếu có make_icon.py
-        shell: pwsh
-        run: |
-          if (Test-Path "project/windows/make_icon.py") {
-            python project/windows/make_icon.py
-          }
+      - name: Tạo biểu tượng
+        run: python project/windows/icon_gen.py
 
-      - name: Đóng gói .exe (cấu hình nằm trong windows/build_exe.py)
+      - name: Đóng gói LiveLink.exe (cấu hình nằm trong windows/build_exe.py)
         run: python project/windows/build_exe.py
 
-      - name: Tải cloudflared đóng kèm
+      - name: Tải cloudflared (đóng kèm vào bộ cài)
+        shell: pwsh
+        run: Invoke-WebRequest -Uri https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe -OutFile dist/cloudflared.exe
+
+      - name: Cài Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Tạo bộ cài 1 cú nhấp (LiveLink-Setup.exe)
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Invoke-WebRequest -Uri https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe -OutFile dist/cloudflared.exe
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DDist=$PWD\dist" "/DSrc=$PWD\project\windows" "/DOutDir=$PWD\out" "project\windows\installer.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC lỗi" }
 
-      - name: Đóng gói bộ cài 1-click nếu có build_installer.ps1
-        shell: pwsh
-        run: |
-          if (Test-Path "project/windows/build_installer.ps1") {
-            pwsh -NoProfile -ExecutionPolicy Bypass -File project/windows/build_installer.ps1 -DistDir dist
-          }
-
-      - name: Upload Windows artifacts
+      - name: Upload bộ cài
         uses: actions/upload-artifact@v4
         with:
-          name: livelink-windows
-          path: |
-            dist/*.exe
-            dist/*.zip
+          name: livelink-windows-setup
+          path: out/LiveLink-Setup.exe
