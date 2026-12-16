@@ -76,6 +76,15 @@ jobs:
       - name: Cài thư viện
         run: pip install -r project/windows/requirements.txt pyinstaller
 
+      - name: Cài thư viện tùy chọn (ghi tiếng loa cho chế độ ứng dụng Zoom; lỗi cũng không sao)
+        continue-on-error: true
+        run: pip install PyAudioWPatch
+
+      - name: Chạy kiểm thử logic (nhận diện màn hình, máy trạng thái phát trực tiếp; lỗi chỉ cảnh báo)
+        continue-on-error: true
+        working-directory: project/windows
+        run: python -m unittest discover -s tests
+
       - name: Tạo biểu tượng
         run: python project/windows/icon_gen.py
 
